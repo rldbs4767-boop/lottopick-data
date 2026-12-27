@@ -1,9 +1,10 @@
-# 토요일 추첨(한국 20:35, UTC 11:35) 뒤에 새 회차와 판매점을 받아 웹에 올려요
+# 토요일 추첨(한국 20:35, UTC 11:35) 뒤에 새 회차와 판매점을 받아 웹에 올리고, 9시 20분에 결과 푸시를 보내요
+# GitHub 예약은 늦게 시작할 때가 많아서 8시 7분부터 여러 번 걸어두고, 일찍 시작하면 기다려요
 # 이미 다 받은 회차는 다시 묻지 않아요. 옛 판매점은 한 번에 5회차씩 천천히 채워요
 name: 로또 자료 받기
 on:
   schedule:
-    - cron: '47,57 11 * * 6'
+    - cron: '7,27,47 11 * * 6'
     - cron: '7,17,32,52 12 * * 6'
     - cron: '23 13 * * 6'
     - cron: '23 15 * * 6'
@@ -22,12 +23,12 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 100
     environment:
       name: github-pages
     steps:
       - uses: actions/checkout@v7
-      - run: python3 test_update.py
+      - run: python3 test_update.py && python3 test_push.py
       - run: python3 update.py "$BACKFILL"
         env:
           BACKFILL: ${{ inputs.backfill || '5' }}
@@ -46,3 +47,15 @@ jobs:
         uses: actions/upload-pages-artifact@v5
       - if: steps.save.outputs.changed || github.event_name == 'workflow_dispatch'
         uses: actions/deploy-pages@v5
+      # 비밀 키 없이, 이 저장소의 main에서만 푸시 보내기 권한을 잠깐 빌려요
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/581420709034/locations/global/workloadIdentityPools/github/providers/lottopick-data
+          service_account: lotto-push@chamatdam-lupang.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/firebase.messaging
+          create_credentials_file: false
+      - run: python3 push.py
+        env:
+          FCM_TOKEN: ${{ steps.google.outputs.access_token }}

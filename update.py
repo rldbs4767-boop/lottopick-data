@@ -36,6 +36,11 @@ def draw_row(r):
     return [r['ltEpsd'], *nums, bonus] + [r[f'rnk{k}{f}'] for k in (1, 2, 3) for f in ('WnNope', 'WnAmt')]
 
 
+def fetch(start, last):
+    got = get('/lt645/selectPstLt645Info.do', srchStrLtEpsd=start, srchEndLtEpsd=last)
+    return [draw_row(r) for r in got]
+
+
 def merge(draws, rows):
     """이미 있는 회차는 바꾸고, 바로 다음 회차만 붙여요"""
     out = list(draws)
@@ -52,15 +57,30 @@ def shops_done(rows, draw):
     return all(sum(r['wnShpRnk'] == k for r in rows) == draw[6 + 2 * k] for k in (1, 2))
 
 
+def poll_window(now):
+    """추첨 앞뒤(8시~9시 20분)면 (물어보기 시작할 때, 그만둘 때). 아니면 None"""
+    minute = datetime.timedelta(minutes=1)
+    draw = FIRST + (last_round(now + 35 * minute) - 1) * WEEK
+    return (draw + 10 * minute, draw + 45 * minute) if now < draw + 45 * minute else None
+
+
 def main(backfill):
     now = datetime.datetime.now(datetime.timezone.utc)
+    window = poll_window(now)
+    if window and now < window[0]:
+        print(f'{window[0]}까지 기다려요', flush=True)
+        time.sleep((window[0] - now).total_seconds())
+        now = window[0]
     last = last_round(now)
     path = ROOT / 'draws.json'
     draws = json.loads(path.read_text())
     if len(draws) < last or not draws[-1][13]:
         start = len(draws) + (1 if draws[-1][13] else 0)  # 금액이 비었으면 그 회차부터 다시
-        got = get('/lt645/selectPstLt645Info.do', srchStrLtEpsd=start, srchEndLtEpsd=last)
-        draws = merge(draws, [draw_row(r) for r in got])
+        draws = merge(draws, fetch(start, last))
+        # 추첨 직후면 올라올 때까지 2분에 한 번만 다시 물어봐요
+        while window and len(draws) < last and datetime.datetime.now(datetime.timezone.utc) < window[1]:
+            time.sleep(120)
+            draws = merge(draws, fetch(start, last))
         path.write_text('[\n' + ',\n'.join(json.dumps(d, separators=(',', ':')) for d in draws) + '\n]\n')
     print(f'당첨번호 {len(draws)}회까지, 추첨은 {last}회까지')
 
