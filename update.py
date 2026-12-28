@@ -17,16 +17,16 @@ WEEK = datetime.timedelta(weeks=1)
 SHOP_KEYS = ('ltShpId', 'wnShpRnk', 'shpNm', 'shpAddr', 'shpLat', 'shpLot', 'atmtPsvYnTxt')
 
 
-def last_round(now):
+def last_round(now, first=FIRST):
     """이미 추첨한 마지막 회차"""
-    return (now - FIRST) // WEEK + 1
+    return (now - first) // WEEK + 1
 
 
-def get(path, **query):
+def get(path, key='list', **query):
     time.sleep(5)  # 몰아서 물어보면 막혀요. 한 번에 하나씩, 5초 쉬고
     url = f'{HOST}{path}?{urllib.parse.urlencode(query)}'
     with urllib.request.urlopen(url, timeout=30) as res:
-        return json.load(res)['data']['list'] or []
+        return json.load(res)['data'][key] or []
 
 
 def draw_row(r):
@@ -57,10 +57,10 @@ def shops_done(rows, draw):
     return all(sum(r['wnShpRnk'] == k for r in rows) == draw[6 + 2 * k] for k in (1, 2))
 
 
-def poll_window(now):
-    """추첨 앞뒤(8시~9시 20분)면 (물어보기 시작할 때, 그만둘 때). 아니면 None"""
+def poll_window(now, first=FIRST):
+    """추첨 앞뒤(35분 전~45분 뒤)면 (물어보기 시작할 때, 그만둘 때). 아니면 None"""
     minute = datetime.timedelta(minutes=1)
-    draw = FIRST + (last_round(now + 35 * minute) - 1) * WEEK
+    draw = first + (last_round(now + 35 * minute, first) - 1) * WEEK
     return (draw + 10 * minute, draw + 45 * minute) if now < draw + 45 * minute else None
 
 

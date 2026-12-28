@@ -42,7 +42,7 @@ jobs:
           git push
           echo changed=1 >> "$GITHUB_OUTPUT"
       - if: steps.save.outputs.changed || github.event_name == 'workflow_dispatch'
-        run: mkdir _site && cp -r draws.json shops _site/
+        run: mkdir _site && cp -r draws.json pension.json shops _site/
       - if: steps.save.outputs.changed || github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@v5
       - if: steps.save.outputs.changed || github.event_name == 'workflow_dispatch'
